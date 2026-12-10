@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 *.pyc
+
+# 学習用のデータ（GitHub とロボットには上げない）
+training/data/
