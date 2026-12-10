@@ -53,7 +53,7 @@ def main() -> None:
             "intercept": float(intercept),
             "coef": [float(c) for c in coef],
             "cv_r": float(r_ridge),
-            "min": float(y.min()), "mean": float(y.mean()), "max": float(y.max()),
+            "min": float(y.min()), "mean": float(y.mean()), "max": float(y.max()), "std": float(y.std()),
             "top_features": [[name, float(w)] for name, w in top],
         }
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1))

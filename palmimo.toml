@@ -3,33 +3,30 @@
 
 schema = 1
 
-# アプリ名。英小文字・数字・ハイフン（先頭は英字、40 文字まで）。
-# 端末上の ID は「<入れた場所>.<name>」になる（GitHub なら owner 名、zip なら zip）。
-name = "my-app"
-description = "Palmimo アプリのテンプレート。Portal で設定した値をログに出します。"
+name = "kao-tsuyaku"
+description = "顔の通訳ロボット。顔写真から周りにどう見えるかを統計で読み取り、通訳して、表情を変えた差を伝えます。"
 
-# 起動コマンド。シェルは通さないので配列で書く。{param} は下の params の値に置き換わる。
-# Portal はこれをアプリのディレクトリで `uv run` 経由で実行する。
-command = ["python", "main.py", "--message", "{message}", "--repeat", "{repeat}"]
+command = ["python", "main.py", "--rounds", "{rounds}", "--countdown", "{countdown}", "--pause", "{pause}"]
 
-# 使うデバイス。camera / audio / motor_display から選ぶ。書かなければどのデバイスも開けない。
-# devices = ["motor_display"]
+devices = ["camera", "audio", "motor_display"]
 
-[params.message]
-type = "string"
-default = "こんにちは、Palmimo!"
-max_length = 100
-description = "ログに出すメッセージ"
+[params.rounds]
+type = "int"
+default = 0
+min = 0
+max = 100
+description = "何人分くり返すか（0 なら停止するまで続ける）"
 
-[params.repeat]
+[params.countdown]
 type = "int"
 default = 3
 min = 1
 max = 10
-description = "くり返す回数"
+description = "撮影の前に数える秒数"
 
-# API キーなど、秘密にしたい値は env で宣言する。値は Portal の「環境変数」画面で入れる。
-# [env.EXAMPLE_API_KEY]
-# required = false
-# description = "外部サービスの API キー"
-# help_url = "https://example.com/api-keys"
+[params.pause]
+type = "int"
+default = 5
+min = 0
+max = 60
+description = "次の人を始めるまでの秒数"
