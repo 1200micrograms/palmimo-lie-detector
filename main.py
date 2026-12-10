@@ -32,30 +32,60 @@ TRANSLATIONS = {
     "outgoing": ("話しかけて！", "そっとしておいて"),
 }
 
-# 点数の高さ（high / mid / low）ごとの反応: （顔の画面の表情, 動き, 台詞）。台詞の {n} は点数
+# 段階の区切り: 学習データ 1,004 枚の予測点数の 10・30・70・90 パーセンタイル（training/ の結果から）。
+# とても低い（下位 10%）／低い（20%）／ふつう（40%）／高い（20%）／とても高い（上位 10%）の 5 段階。
+LEVEL_CUTS = {
+    "happy": (30.9, 43.5, 69.3, 78.7),
+    "outgoing": (37.4, 45.6, 63.3, 71.4),
+    "trustworthy": (45.4, 53.0, 65.5, 71.6),
+}
+LEVELS = ("very_low", "low", "mid", "high", "very_high")
+
+
+def level(key: str, score: float) -> str:
+    return LEVELS[sum(score >= cut for cut in LEVEL_CUTS[key])]
+
+
+# 段階ごとの反応: （顔の画面の表情, 振り付け [(動き, 秒), ...], 台詞）。台詞の {n} は点数。
+# 歩く動き（forward / backward / rotate_*）は机から落ちないよう 1 秒以内にする。
 REACTIONS = {
     "happy": {
-        "high": ("HAPPY", "dance", "うれしそう、{n}点！ 見ているこっちまで楽しくなります。"),
-        "mid": ("SMILE", "nod", "うれしそう、{n}点。落ち着いた顔です。"),
-        "low": ("SAD", "head_shake", "うれしそう、{n}点。何かありましたか？"),
+        "very_high": ("LAUGH", [("dance", 3.0), ("clap", 2.5), ("rotate_left", 1.0), ("rotate_right", 1.0)],
+                      "うれしそう、{n}点！ 最高の笑顔です。一緒に踊りましょう！"),
+        "high": ("HAPPY", [("clap", 2.5), ("dance", 2.0)],
+                 "うれしそう、{n}点。いいことがあった顔ですね。"),
+        "mid": ("SMILE", [("nod", 1.5), ("body_tilt", 1.5)],
+                "うれしそう、{n}点。落ち着いた顔です。"),
+        "low": ("THINKING", [("body_tilt", 1.5), ("look_around", 2.0)],
+                "うれしそう、{n}点。少しお疲れですか？"),
+        "very_low": ("SAD", [("head_shake", 1.5), ("bow", 3.0)],
+                     "うれしそう、{n}点。何かありましたか？ 話、聞きますよ。"),
     },
     "outgoing": {
-        "high": ("LAUGH", "wave_both", "外向的、{n}点。話しかけやすい顔です。"),
-        "mid": ("SMILE", "body_tilt", "外向的、{n}点。ほどよい距離感です。"),
-        "low": ("SLEEPY", "backward", "外向的、{n}点。そっとしておいてほしい顔です。少し離れますね。"),
+        "very_high": ("LAUGH", [("forward", 0.8), ("wave_both", 3.0), ("dance", 2.0)],
+                      "外向的、{n}点！ 誰とでもすぐ友だちになれる顔です。近くに行きますね。"),
+        "high": ("HAPPY", [("wave", 2.5), ("strafe_left", 0.8), ("strafe_right", 0.8)],
+                 "外向的、{n}点。話しかけやすい顔です。"),
+        "mid": ("SMILE", [("look_around", 2.0), ("nod", 1.5)],
+                "外向的、{n}点。ほどよい距離感です。"),
+        "low": ("SLEEPY", [("body_tilt", 1.5), ("stretch", 3.0)],
+                "外向的、{n}点。ひとりの時間も好きそうな顔です。"),
+        "very_low": ("SLEEPY", [("backward", 1.0), ("rotate_left", 0.8), ("rotate_right", 0.8)],
+                     "外向的、{n}点。そっとしておいてほしい顔です。少し離れますね。"),
     },
     "trustworthy": {
-        "high": ("SMILE", "wave", "信頼できそう、{n}点。財布を預けてもいい顔です。"),
-        "mid": ("THINKING", "body_tilt", "信頼できそう、{n}点。まだ様子見です。"),
-        "low": ("ANGRY", "head_shake", "信頼できそう、{n}点。もう少し様子を見させてください。"),
+        "very_high": ("LOVE", [("wave_both", 3.0), ("clap", 2.5), ("bow", 3.0)],
+                      "信頼できそう、{n}点！ 財布を預けてもいい顔です。"),
+        "high": ("SMILE", [("wave", 2.5), ("nod", 1.5)],
+                 "信頼できそう、{n}点。安心して話せる顔です。"),
+        "mid": ("THINKING", [("body_tilt", 1.5), ("look_around", 2.0)],
+                "信頼できそう、{n}点。まだ様子見です。"),
+        "low": ("THINKING", [("head_shake", 1.5), ("body_tilt", 1.5)],
+                "信頼できそう、{n}点。もう少し様子を見させてください。"),
+        "very_low": ("ANGRY", [("backward", 1.0), ("head_shake", 1.5), ("pushup", 2.0)],
+                     "信頼できそう、{n}点。……ちょっと警戒しています。"),
     },
 }
-# 学習データの平均から標準偏差の何倍離れたら「高い／低い」とするか
-LEVEL_Z = 0.5
-
-
-def level(z: float) -> str:
-    return "high" if z >= LEVEL_Z else "low" if z <= -LEVEL_Z else "mid"
 
 # 動きの長さ（秒）。歩く動きは短くする（机から落ちないように）
 MOTION_SECONDS = {"backward": 1.0, "forward": 1.0, "dance": 3.0, "look_around": 2.5, "stretch": 3.5}
@@ -98,7 +128,12 @@ class Robot:
     def move(self, motion: str, seconds: float | None = None) -> None:
         seconds = seconds or MOTION_SECONDS.get(motion, 2.0)
         logger.info("move: %s (%.1fs)", motion, seconds)
-        routine = [(motion, seconds), ("idle", 0.8)]
+        self.dance([(motion, seconds)])
+
+    def dance(self, steps: list[tuple[str, float]]) -> None:
+        """振り付けを順に再生し、最後に元の姿勢へ戻す。"""
+        logger.info("dance: %s", " → ".join(f"{m}({s:.1f}s)" for m, s in steps))
+        routine = [*steps, ("idle", 0.8)]
         if self.dry_run:
             for _ in self.robot.play(routine):
                 pass
@@ -110,11 +145,12 @@ class Robot:
 
     def capture_rgb(self) -> np.ndarray | None:
         if self.images:
-            from face_features import mp
+            import cv2
 
             path = self.images.pop(0)
             logger.info("capture: %s", path)
-            return mp.Image.create_from_file(str(path)).numpy_view()[:, :, :3].copy()
+            bgr = cv2.imread(str(path))
+            return None if bgr is None else cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         if self.robot.camera is None:
             logger.warning("no camera attached")
             return None
@@ -199,10 +235,10 @@ def translate(bot: Robot, reading: Reading) -> None:
     bot.say(f"読み取りました。ひとことで言うと、その顔は、『{line}』と言っています。")
     # 3 つの項目を順に、点数の高さに合わせて反応する
     for key in LABELS:
-        expression, motion, text = REACTIONS[key][level(reading.z[key])]
+        expression, steps, text = REACTIONS[key][level(key, reading.scores[key])]
         bot.face(expression)
         bot.say(text.format(n=f"{reading.scores[key]:.0f}"))
-        bot.move(motion)
+        bot.dance(steps)
 
 
 def challenge(bot: Robot, model: ImpressionModel, before: Reading, after: Reading) -> None:
@@ -215,15 +251,18 @@ def challenge(bot: Robot, model: ImpressionModel, before: Reading, after: Readin
     if diff >= 5:
         bot.face("HAPPY")
         bot.say(f"プラス{diff:.0f}点です！ いちばん効いたのは、{part}です。")
-        bot.move("clap", 2.5)
+        if diff >= 15:
+            bot.dance([("clap", 2.5), ("dance", 3.0), ("wave_both", 2.5)])
+        else:
+            bot.dance([("clap", 2.5), ("nod", 1.5)])
     elif diff <= -5:
         bot.face("SAD")
         bot.say(f"マイナス{-diff:.0f}点。逆効果でした。いちばん響いたのは、{part}です。")
-        bot.move("head_shake", 1.5)
+        bot.dance([("head_shake", 1.5), ("backward", 0.8), ("body_tilt", 1.5)])
     else:
         bot.face("THINKING")
         bot.say("ほとんど変わりませんでした。表情、変えましたか？")
-        bot.move("body_tilt", 1.5)
+        bot.dance([("body_tilt", 1.5), ("look_around", 2.0)])
     # 変化の大きかった他の印象も一つ添える
     others = {k: after.scores[k] - before.scores[k] for k in LABELS if k != CHALLENGE_TARGET}
     k = max(others, key=lambda x: abs(others[x]))
@@ -235,20 +274,25 @@ def challenge(bot: Robot, model: ImpressionModel, before: Reading, after: Readin
 def run_once(bot: Robot, extractor: FaceFeatureExtractor, model: ImpressionModel, countdown: int) -> bool:
     bot.face("SMILE")
     bot.look_up()
-    bot.say("こんにちは。顔の通訳ロボットです。まずは、いつもの顔でカメラを見てください。")
+    bot.say("こんにちは。顔の通訳ロボットです。")
+    bot.dance([("wave", 2.5), ("stretch", 3.0)])
+    bot.look_up()
+    bot.say("まずは、いつもの顔でカメラを見てください。")
     before = take_reading(bot, extractor, model, countdown)
     if before is None:
         return False
     translate(bot, before)
     bot.face("IDEA")
     bot.say(f"では次は、いちばん{LABELS[CHALLENGE_TARGET]}な顔をしてください。")
+    bot.dance([("pushup", 2.0)])
+    bot.look_up()
     after = take_reading(bot, extractor, model, countdown)
     if after is None:
         return False
     challenge(bot, model, before, after)
     bot.face("SMILE")
     bot.say("ありがとうございました。この点数は、人が顔から受ける印象の予測で、あなたの性格とは関係ありません。")
-    bot.move("bow", 3.0)
+    bot.dance([("bow", 3.0), ("wave", 2.5)])
     return True
 
 
