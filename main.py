@@ -28,24 +28,34 @@ logger = logging.getLogger("kao_tsuyaku")
 # 通訳の台詞: 項目ごとに（高いとき, 低いとき）
 TRANSLATIONS = {
     "trustworthy": ("この人なら財布を預けてもいい", "まだあなたを信用していません"),
-    "dominant": ("私に逆らわない方がいい", "争いごとは苦手です"),
     "happy": ("今日はいい日だ", "何かあった？と聞いてほしい"),
     "outgoing": ("話しかけて！", "そっとしておいて"),
-    "smug": ("全部お見通しだ", "私なんてまだまだです"),
-    "cute": ("かまってほしい", "子ども扱いしないで"),
-    "alert": ("何か起きる気がする", "眠い……"),
 }
 
-# 印象に合わせたロボットの反応: 項目ごとに（高いとき, 低いとき）の（表情, 動き）
+# 点数の高さ（high / mid / low）ごとの反応: （顔の画面の表情, 動き, 台詞）。台詞の {n} は点数
 REACTIONS = {
-    "trustworthy": (("SMILE", "wave"), ("THINKING", "body_tilt")),
-    "dominant": (("SURPRISED", "backward"), ("HAPPY", "forward")),
-    "happy": (("HAPPY", "dance"), ("SAD", "head_shake")),
-    "outgoing": (("LAUGH", "dance"), ("SLEEPY", "body_tilt")),
-    "smug": (("IDEA", "body_tilt"), ("LOVE", "nod")),
-    "cute": (("LOVE", "wave_both"), ("SMILE", "nod")),
-    "alert": (("SURPRISED", "look_around"), ("SLEEPY", "stretch")),
+    "happy": {
+        "high": ("HAPPY", "dance", "うれしそう、{n}点！ 見ているこっちまで楽しくなります。"),
+        "mid": ("SMILE", "nod", "うれしそう、{n}点。落ち着いた顔です。"),
+        "low": ("SAD", "head_shake", "うれしそう、{n}点。何かありましたか？"),
+    },
+    "outgoing": {
+        "high": ("LAUGH", "wave_both", "外向的、{n}点。話しかけやすい顔です。"),
+        "mid": ("SMILE", "body_tilt", "外向的、{n}点。ほどよい距離感です。"),
+        "low": ("SLEEPY", "backward", "外向的、{n}点。そっとしておいてほしい顔です。少し離れますね。"),
+    },
+    "trustworthy": {
+        "high": ("SMILE", "wave", "信頼できそう、{n}点。財布を預けてもいい顔です。"),
+        "mid": ("THINKING", "body_tilt", "信頼できそう、{n}点。まだ様子見です。"),
+        "low": ("ANGRY", "head_shake", "信頼できそう、{n}点。もう少し様子を見させてください。"),
+    },
 }
+# 学習データの平均から標準偏差の何倍離れたら「高い／低い」とするか
+LEVEL_Z = 0.5
+
+
+def level(z: float) -> str:
+    return "high" if z >= LEVEL_Z else "low" if z <= -LEVEL_Z else "mid"
 
 # 動きの長さ（秒）。歩く動きは短くする（机から落ちないように）
 MOTION_SECONDS = {"backward": 1.0, "forward": 1.0, "dance": 3.0, "look_around": 2.5, "stretch": 3.5}
@@ -183,20 +193,16 @@ def take_reading(bot: Robot, extractor: FaceFeatureExtractor, model: ImpressionM
 def translate(bot: Robot, reading: Reading) -> None:
     """いちばん目立つ印象を通訳し、表情と動きで返す（案 D）。"""
     target = max(reading.z, key=lambda k: abs(reading.z[k]))
-    high = reading.z[target] >= 0
-    line = TRANSLATIONS[target][0 if high else 1]
-    expression, motion = REACTIONS[target][0 if high else 1]
+    line = TRANSLATIONS[target][0 if reading.z[target] >= 0 else 1]
     bot.face("THINKING")
     bot.move("body_tilt", 1.5)
-    bot.say("読み取りました。")
-    bot.face(expression)
-    bot.say(f"その顔は、『{line}』と言っています。")
-    bot.move(motion)
-    t = reading.scores
-    bot.say(
-        f"「{LABELS[target]}」が{t[target]:.0f}点。"
-        f"ちなみに、信頼できそう{t['trustworthy']:.0f}点、強そう{t['dominant']:.0f}点です。"
-    )
+    bot.say(f"読み取りました。ひとことで言うと、その顔は、『{line}』と言っています。")
+    # 3 つの項目を順に、点数の高さに合わせて反応する
+    for key in LABELS:
+        expression, motion, text = REACTIONS[key][level(reading.z[key])]
+        bot.face(expression)
+        bot.say(text.format(n=f"{reading.scores[key]:.0f}"))
+        bot.move(motion)
 
 
 def challenge(bot: Robot, model: ImpressionModel, before: Reading, after: Reading) -> None:
