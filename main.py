@@ -104,7 +104,12 @@ class Robot:
             self.robot = Palmimo()
         else:
             self.robot = _build_robot()
-            self.robot.connect()
+            try:
+                self.robot.connect()
+            except Exception as exc:  # 声などの準備に失敗しても、声なしで動かし続ける
+                logger.warning("connect failed (%s); retrying without the speaker", exc)
+                self.robot = _build_robot(with_speaker=False)
+                self.robot.connect()
 
     def close(self) -> None:
         if not self.dry_run:
@@ -166,7 +171,19 @@ class Robot:
         return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
 
-def _build_robot():
+def _prepare_japanese_voice() -> None:
+    """日本語の声（piper-plus の voice）がなければダウンロードする（初回だけ、約 60MB）。
+
+    取れなかったときは例外を出し、呼び出し側が声なしで続ける。
+    """
+    from palmimo_sdk.io.tts.piper import PiperEngine
+
+    logger.info("preparing the Japanese piper voice (downloads on first run)")
+    PiperEngine().preflight("ja")
+    logger.info("Japanese piper voice is ready")
+
+
+def _build_robot(with_speaker: bool = True):
     """使える部品だけをつないだ Palmimo を作る（見つからない部品は省く）。"""
     from palmimo_sdk import (
         DynamixelDriver,
@@ -197,7 +214,9 @@ def _build_robot():
     except Exception as exc:
         logger.warning("camera unavailable: %s", exc)
     try:
-        parts["speaker"] = Speaker(SpeakerConfig(lang="ja", device_name_hint="ReSpeaker"))
+        if with_speaker:
+            _prepare_japanese_voice()
+            parts["speaker"] = Speaker(SpeakerConfig(lang="ja", device_name_hint="ReSpeaker"))
     except Exception as exc:
         logger.warning("speaker unavailable: %s", exc)
     return Palmimo(**parts)
